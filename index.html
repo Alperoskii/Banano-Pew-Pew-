@@ -6265,13 +6265,25 @@ console.log('BANANO KATMAN 2 aktiv');
         .bpp-adm-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:14px 0}
         #bppAdminStatus{min-height:22px;margin:7px 0;color:#ffdc78;font-size:13px;overflow-wrap:anywhere}
         #bppAdminResults{display:grid;gap:7px;max-height:34vh;overflow:auto}
-        .bpp-adm-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:10px;border:1px solid #34435a;border-radius:10px;background:#111d2e}
+        .bpp-adm-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:8px;align-items:center;padding:10px;border:1px solid #34435a;border-radius:10px;background:#111d2e}
         .bpp-adm-row .uid{font:11px ui-monospace,monospace;overflow-wrap:anywhere;color:#c4d3e8}
         .bpp-adm-row .num{font-size:12px;color:#ffdf88;white-space:nowrap}
         #bppAdminEditor{display:none;margin-top:14px;padding:14px;border:1px solid #665b3f;border-radius:13px;background:#0c1422}
         .bpp-adm-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0}
         .bpp-adm-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-        @media(max-width:640px){.bpp-adm-tools{grid-template-columns:1fr 1fr}.bpp-adm-tools input{grid-column:1/-1}.bpp-adm-row{grid-template-columns:1fr 1fr}.bpp-adm-row .uid{grid-column:1/-1}.bpp-adm-fields{grid-template-columns:1fr}}
+        #bppAdminSummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+        .bpp-adm-stat{padding:11px;border:1px solid #3b4c63;border-radius:12px;background:#142238}
+        .bpp-adm-stat b{display:block;color:#ffdc78;font-size:19px}
+        .bpp-adm-stat small{color:#aab7cc}
+        .bpp-adm-box{margin-top:14px;padding:14px;border:1px solid #3b4c63;border-radius:13px;background:#101b2c}
+        .bpp-adm-box h3{margin:0 0 9px;color:#ffdc78}
+        #bppAdminAudit,#bppAdminAdmins{display:grid;gap:7px;max-height:220px;overflow:auto}
+        .bpp-adm-log,.bpp-adm-admin{padding:9px;border:1px solid #34435a;border-radius:9px;background:#17253a;font-size:12px;overflow-wrap:anywhere}
+        .bpp-adm-log small{display:block;color:#aab7cc;margin-top:3px}
+        .bpp-adm-ban{color:#ff9999;font-weight:900}
+        .bpp-adm-adjust{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end;margin-top:12px}
+        .bpp-adm-muted{color:#9eabc0;font-size:11px}
+        @media(max-width:640px){.bpp-adm-tools{grid-template-columns:1fr 1fr}.bpp-adm-tools input{grid-column:1/-1}.bpp-adm-row{grid-template-columns:1fr 1fr}.bpp-adm-row .uid{grid-column:1/-1}.bpp-adm-fields{grid-template-columns:1fr}#bppAdminSummary{grid-template-columns:repeat(2,minmax(0,1fr))}.bpp-adm-adjust{grid-template-columns:1fr 1fr}.bpp-adm-adjust label{grid-column:1/-1}}
       `;
       document.head.appendChild(style);
 
@@ -6290,6 +6302,7 @@ console.log('BANANO KATMAN 2 aktiv');
           <div class="bpp-adm-top"><div><h2 id="bppAdminTitle">👑 OWNER ADMIN PANEL</h2><div class="adm-sub">Supabase-servergeprüfte Berechtigungen · kein lokaler Admin-Schalter</div></div><button id="bppAdminClose" type="button">✕</button></div>
           <div class="bpp-adm-tools"><input id="bppAdminSearch" maxlength="64" autocomplete="off" placeholder="Spieler-ID suchen (UUID oder Teil davon)"><button id="bppAdminSearchBtn" class="primary" type="button">🔎 Suchen</button><button id="bppAdminAllBtn" type="button">Alle laden</button></div>
           <div id="bppAdminStatus" role="status">Warte auf Admin-Prüfung …</div>
+          <div id="bppAdminSummary"></div>
           <div id="bppAdminResults"></div>
           <section id="bppAdminEditor">
             <div class="adm-sub">Ausgewählter Spieler</div>
@@ -6300,13 +6313,31 @@ console.log('BANANO KATMAN 2 aktiv');
               <label>⭐ XP<input id="bppAdminXP" type="number" min="0" max="9000000000000" step="1"></label>
               <label>🏆 Level<input id="bppAdminLevel" type="number" min="1" max="100" step="1"></label>
             </div>
-            <div class="bpp-adm-actions"><button id="bppAdminSave" class="primary" type="button">💾 Änderungen speichern</button></div>
+            <div class="bpp-adm-actions"><button id="bppAdminSave" class="primary" type="button">💾 Werte festlegen</button><button id="bppAdminCopyId" type="button">🆔 ID kopieren</button><button id="bppAdminReloadTarget" type="button">↻ Serverstand laden</button></div>
+            <div class="bpp-adm-adjust">
+              <label>🍌 Bananen hinzufügen / abziehen<input id="bppAdminBananaDelta" type="number" min="1" max="9000000000000" step="1" value="1000"></label>
+              <button id="bppAdminGiveBananas" class="primary" type="button">＋ Geben</button>
+              <button id="bppAdminTakeBananas" type="button">－ Abziehen</button>
+            </div>
+            <div class="bpp-adm-muted">„Werte festlegen“ setzt den exakten Kontostand. „Geben“ und „Abziehen“ verändern den bisherigen Kontostand und werden einzeln protokolliert.</div>
           </section>
           <section id="bppAdminSpecial" style="display:none;margin-top:16px;padding:14px;border:1px solid #8b5cf6;border-radius:13px;background:#17142a">
             <h3 style="margin:0 0 5px;color:#d8b4fe">🛠️ SPEZIELLE ADMIN-BEFEHLE</h3>
             <div class="adm-sub">Nur sichere, festgelegte Admin-Befehle. Hier wird kein beliebiger JavaScript-Code ausgeführt.</div>
             <label>Admin-Befehl<input id="bppAdminCommand" maxlength="40" autocomplete="off" placeholder="RESET_WEAPONS / BAN_PLAYER / UNBAN_PLAYER"></label>
             <div class="bpp-adm-actions" style="margin-top:9px"><button id="bppAdminRunCommand" class="primary" type="button">▶ Befehl ausführen</button></div>
+          </section>
+          <section id="bppOwnerTools" class="bpp-adm-box" style="display:none">
+            <h3>👑 OWNER-WERKZEUGE · Admin-Team</h3>
+            <div class="adm-sub">Nur Owner dürfen vertrauenswürdige Admins hinzufügen oder entfernen. Hier werden keine Owner-Rechte vergeben.</div>
+            <label>Spieler-ID des neuen Admins<input id="bppAdminNewAdminId" maxlength="36" autocomplete="off" placeholder="UUID des Spielerkontos"></label>
+            <div class="bpp-adm-actions" style="margin-top:8px"><button id="bppAdminAddAdmin" class="primary" type="button">＋ Admin hinzufügen</button></div>
+            <div id="bppAdminAdmins"></div>
+          </section>
+          <section class="bpp-adm-box">
+            <h3>🧾 Admin-Aktivitätsprotokoll</h3>
+            <div class="bpp-adm-muted">Letzte Admin-Aktionen aus der Datenbank, inklusive vorheriger und neuer Werte.</div>
+            <div id="bppAdminAudit"></div>
           </section>
           <div class="adm-sub" style="margin-top:14px">Alle Änderungen werden serverseitig geprüft und nach dem Speichern erneut aus der Datenbank gelesen.</div>
         </section>`;
@@ -6318,6 +6349,7 @@ console.log('BANANO KATMAN 2 aktiv');
       let selected = null;
       let authorized = false;
       let busy = false;
+      let selectedRole = '';
       const getVal = (obj, keys, fallback=0) => {
         for (const key of keys) if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key];
         return fallback;
@@ -6326,6 +6358,61 @@ console.log('BANANO KATMAN 2 aktiv');
         status.textContent = message;
         status.style.color = ok ? '#9ff0ad' : '#ffdc78';
       };
+      async function refreshAdminOverview(){
+        const {data,error}=await sb.rpc('bpp_admin_get_dashboard');
+        if(error)throw error;
+        const d=Array.isArray(data)?data[0]:data;
+        const box=$('bppAdminSummary');
+        box.textContent='';
+        const cells=[
+          ['Spieler',Number(d?.players_count||0).toLocaleString('de-DE')],
+          ['Bananen gesamt',Number(d?.total_bananas||0).toLocaleString('de-DE')],
+          ['Gesperrt',Number(d?.banned_count||0).toLocaleString('de-DE')],
+          ['Admins',Number(d?.admin_count||0).toLocaleString('de-DE')]
+        ];
+        cells.forEach(([label,value])=>{
+          const card=document.createElement('div');card.className='bpp-adm-stat';
+          const b=document.createElement('b');b.textContent=value;
+          const small=document.createElement('small');small.textContent=label;
+          card.append(b,small);box.appendChild(card);
+        });
+      }
+      async function refreshAdminAudit(){
+        const area=$('bppAdminAudit');
+        const {data,error}=await sb.rpc('bpp_admin_get_audit_log',{p_limit:30});
+        if(error)throw error;
+        area.textContent='';
+        const rows=Array.isArray(data)?data:[];
+        if(!rows.length){area.textContent='Noch keine Admin-Aktionen protokolliert.';return}
+        rows.forEach(row=>{
+          const item=document.createElement('div');item.className='bpp-adm-log';
+          const top=document.createElement('b');
+          top.textContent=(row.actor_username||'Admin')+' · '+(row.action||'Aktion')+' → '+(row.target_username||'Spieler');
+          const detail=document.createElement('small');
+          const when=row.created_at?new Date(row.created_at).toLocaleString('de-CH'):'';
+          let details='';try{details=JSON.stringify(row.details||{})}catch(_){}
+          detail.textContent=when+' · '+details;
+          item.append(top,detail);area.appendChild(item);
+        });
+      }
+      async function refreshOwnerAdmins(){
+        const area=$('bppAdminAdmins');
+        const {data,error}=await sb.rpc('bpp_owner_list_admins');
+        if(error)throw error;
+        area.textContent='';
+        (Array.isArray(data)?data:[]).forEach(row=>{
+          const item=document.createElement('div');item.className='bpp-adm-admin';
+          const name=document.createElement('span');
+          name.textContent=(row.username||'Kein Name')+' · '+row.role+' · '+row.user_id;
+          item.appendChild(name);
+          if(row.role==='admin'){
+            const remove=document.createElement('button');
+            remove.type='button';remove.textContent='Admin entfernen';remove.style.marginLeft='8px';
+            remove.dataset.removeAdmin=row.user_id;item.appendChild(remove);
+          }
+          area.appendChild(item);
+        });
+      }
       const asRows = data => {
         if (Array.isArray(data)) return data;
         if (Array.isArray(data?.players)) return data.players;
@@ -6371,7 +6458,10 @@ console.log('BANANO KATMAN 2 aktiv');
           xp.className = 'num'; xp.textContent = '⭐ ' + Number(getVal(row,['xp','experience'],0)).toLocaleString('de-DE') + ' XP';
           const level = document.createElement('span');
           level.className = 'num'; level.textContent = 'Lv. ' + Number(getVal(row,['level'],1));
-          item.append(uid,coins,xp,level);
+          const ban = document.createElement('span');
+          ban.className = 'num' + (row.is_banned ? ' bpp-adm-ban' : '');
+          ban.textContent = row.is_banned ? '⛔ GESPERRT' : '✅ Aktiv';
+          item.append(uid,coins,xp,level,ban);
           item.addEventListener('click',()=>selectPlayer(row));
           results.appendChild(item);
         });
@@ -6418,8 +6508,17 @@ console.log('BANANO KATMAN 2 aktiv');
           if (old) old.remove();
           userLabel.id = 'bppAdminUser';
           $('bppAdminTitle').after(userLabel);
+          const roleResult=await sb.rpc('bpp_admin_get_my_role');
+          if(roleResult.error)throw roleResult.error;
+          selectedRole=String(roleResult.data||'');
+          if(!['owner','admin'].includes(selectedRole))throw new Error('Dein Konto hat keine Admin-Berechtigung.');
+          userLabel.textContent='Angemeldet als: '+BPP_USER.id+' · '+selectedRole.toUpperCase();
+          $('bppOwnerTools').style.display=selectedRole==='owner'?'block':'none';
           const hasServerAdminAccess = await loadPlayers();
           if (!hasServerAdminAccess) throw new Error('Dein Konto wurde von der Serverfunktion nicht als Admin bestätigt.');
+          await refreshAdminOverview();
+          await refreshAdminAudit();
+          if(selectedRole==='owner')await refreshOwnerAdmins();
         } catch(error) {
           console.error('BPP ADMIN AUTH ERROR:',error);
           showStatus('Zugriff verweigert oder Anmeldung fehlgeschlagen. Die Admin-RPC-Funktion muss dich serverseitig als Owner/Admin erkennen. ' + (error?.message || ''));
@@ -6481,6 +6580,8 @@ console.log('BANANO KATMAN 2 aktiv');
             updateLobbyXP();
             window.refreshBPPProfile?.();
           }
+          await refreshAdminOverview();
+          await refreshAdminAudit();
           showStatus('Gespeichert und vom Server bestätigt: ' + bananas.toLocaleString('de-DE') + ' 🍌 · Spieler-ID ' + target,true);
           busy = false;
           $('bppAdminSave').disabled = false;
@@ -6496,6 +6597,91 @@ console.log('BANANO KATMAN 2 aktiv');
           busy = false;
           $('bppAdminSave').disabled = false;
         }
+      }
+      async function reloadSelectedPlayer(){
+        if(!selected||busy)return;
+        const target=String(getVal(selected,['user_id','player_id','target_id','id'],''));
+        try{
+          const {data,error}=await sb.rpc('bpp_admin_find_player',{p_search:target});
+          if(error)throw error;
+          const row=asRows(data).find(r=>String(getVal(r,['user_id','player_id','target_id','id'],''))===target);
+          if(!row)throw new Error('Spieler nicht gefunden.');
+          selectPlayer(row);
+          showStatus('Aktueller Serverstand wurde geladen.',true);
+        }catch(e){showStatus('Laden fehlgeschlagen: '+(e?.message||String(e)))}
+      }
+      async function adjustSelectedBananas(direction){
+        if(!authorized||!selected||busy)return;
+        const target=String(getVal(selected,['user_id','player_id','target_id','id'],''));
+        const amountText=$('bppAdminBananaDelta').value.trim();
+        const amount=Number(amountText);
+        if(!Number.isSafeInteger(amount)||amount<1||amount>9000000000000){
+          showStatus('Bitte einen gültigen positiven Ganzzahl-Betrag eingeben.');return;
+        }
+        const delta=direction*amount;
+        const label=direction>0?'geben':'abziehen';
+        if(!confirm('Wirklich '+amount.toLocaleString('de-DE')+' Bananen '+label+'?'))return;
+        const note=prompt('Grund / Notiz für das Admin-Protokoll (optional, max. 200 Zeichen):','')||'';
+        busy=true;
+        $('bppAdminGiveBananas').disabled=$('bppAdminTakeBananas').disabled=true;
+        showStatus('Bananen werden auf dem Server angepasst …');
+        try{
+          const {data,error}=await sb.rpc('bpp_admin_adjust_bananas',{
+            p_target:target,p_delta:delta,p_note:note.slice(0,200)
+          });
+          if(error)throw error;
+          const after=Number(data);
+          const verify=await sb.rpc('bpp_admin_find_player',{p_search:target});
+          if(verify.error)throw verify.error;
+          const row=asRows(verify.data).find(r=>String(getVal(r,['user_id','player_id','target_id','id'],''))===target);
+          if(!row||Number(row.bananas)!==after)throw new Error('Server-Prüfung fehlgeschlagen: Kontostand stimmt nicht.');
+          if(BPP_USER?.id===target){
+            SV.m=after;save();
+            const mo=$('mo');if(mo)mo.textContent=after.toLocaleString('de-DE');
+            const balance=document.querySelector('.shopBalance');if(balance)balance.textContent='🍌 '+after.toLocaleString('de-DE');
+            const coins=$('lobbyCoins');if(coins)coins.textContent=after.toLocaleString('de-DE');
+            updateLobbyXP();
+          }
+          selectPlayer(row);
+          await refreshAdminOverview();
+          await refreshAdminAudit();
+          showStatus('Erledigt! Neuer Kontostand: '+after.toLocaleString('de-DE')+' 🍌',true);
+        }catch(e){
+          console.error('ADMIN BANANA ADJUST ERROR:',e);
+          showStatus('Bananen-Anpassung fehlgeschlagen: '+(e?.message||String(e)));
+        }finally{
+          busy=false;
+          $('bppAdminGiveBananas').disabled=$('bppAdminTakeBananas').disabled=false;
+        }
+      }
+      async function addTrustedAdmin(){
+        if(selectedRole!=='owner'||busy)return;
+        const id=$('bppAdminNewAdminId').value.trim().toLowerCase();
+        if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)){
+          showStatus('Bitte eine gültige Spieler-UUID eingeben.');return;
+        }
+        if(!confirm('Diese Person als Admin hinzufügen? Admins erhalten Zugriff auf die Admin-Verwaltung.'))return;
+        busy=true;$('bppAdminAddAdmin').disabled=true;
+        try{
+          const {error}=await sb.rpc('bpp_owner_manage_admin',{p_target:id,p_add:true});
+          if(error)throw error;
+          $('bppAdminNewAdminId').value='';
+          await refreshOwnerAdmins();await refreshAdminAudit();await refreshAdminOverview();
+          showStatus('Admin wurde hinzugefügt.',true);
+        }catch(e){showStatus('Admin konnte nicht hinzugefügt werden: '+(e?.message||String(e)))}
+        finally{busy=false;$('bppAdminAddAdmin').disabled=false}
+      }
+      async function removeTrustedAdmin(id){
+        if(selectedRole!=='owner'||busy)return;
+        if(!confirm('Diesen Admin wirklich entfernen?'))return;
+        busy=true;
+        try{
+          const {error}=await sb.rpc('bpp_owner_manage_admin',{p_target:id,p_add:false});
+          if(error)throw error;
+          await refreshOwnerAdmins();await refreshAdminAudit();await refreshAdminOverview();
+          showStatus('Admin wurde entfernt.',true);
+        }catch(e){showStatus('Admin konnte nicht entfernt werden: '+(e?.message||String(e)))}
+        finally{busy=false}
       }
       async function runAdminCommand(){
         if(!authorized||!selected||busy)return;
@@ -6532,12 +6718,30 @@ console.log('BANANO KATMAN 2 aktiv');
             showStatus(command==='BAN_PLAYER'?'Spieler wurde gesperrt. Die Sperre greift bei der nächsten Online-Anmeldung.':'Ban wurde aufgehoben.',true);
           }
           $('bppAdminCommand').value='';
+          await refreshAdminOverview();
+          await refreshAdminAudit();
+          const updatedList=await sb.rpc('bpp_admin_list_players',{p_search:null});
+          if(!updatedList.error)renderRows(asRows(updatedList.data));
         }catch(e){
           console.error('ADMIN COMMAND ERROR:',e);
           showStatus('Befehl fehlgeschlagen: '+(e?.message||String(e)));
         }finally{busy=false;$('bppAdminRunCommand').disabled=false;}
       }
       $('bppAdminRunCommand').addEventListener('click',runAdminCommand);
+      $('bppAdminGiveBananas').addEventListener('click',()=>adjustSelectedBananas(1));
+      $('bppAdminTakeBananas').addEventListener('click',()=>adjustSelectedBananas(-1));
+      $('bppAdminReloadTarget').addEventListener('click',reloadSelectedPlayer);
+      $('bppAdminCopyId').addEventListener('click',async()=>{
+        const id=String(getVal(selected,['user_id','player_id','target_id','id'],''));
+        if(!id)return;
+        try{await navigator.clipboard.writeText(id);showStatus('Spieler-ID kopiert.',true)}
+        catch(_){showStatus('Kopieren nicht möglich. ID oben markieren und kopieren.')}
+      });
+      $('bppAdminAddAdmin').addEventListener('click',addTrustedAdmin);
+      $('bppAdminAdmins').addEventListener('click',e=>{
+        const btn=e.target.closest('[data-remove-admin]');
+        if(btn)removeTrustedAdmin(btn.dataset.removeAdmin);
+      });
       $('bppAdminCommand').addEventListener('keydown',e=>{if(e.key==='Enter')runAdminCommand()});
       openButton.addEventListener('click',openPanel);
       $('bppAdminClose').addEventListener('click',()=>backdrop.style.display='none');
