@@ -4869,7 +4869,7 @@ const SK=[{n:'Klassik',c:0xf6d33c,p:0},{n:'Unreif',c:0xa9cf3a,p:200},{n:'Neon-Pi
 const WPR=[0,600,900,400,1500,1200,2500,2000],BN=['Nana','Krumm','Mus','Fleck','Gelbi','Schale','Pelli','Kern','Matsch','Obst'];
 let tsz=0;const SV={m:0,w:[0],s:[0],sk:0};
 try{Object.assign(SV,JSON.parse(localStorage.getItem('bpp')||'{}'))}catch(e){}
-if(!Array.isArray(SV.w))SV.w=[0];if(!Array.isArray(SV.s))SV.s=[0];SV.m=+SV.m||0;SV.sk=SV.sk|0;
+if(!Array.isArray(SV.w))SV.w=[0];if(!Array.isArray(SV.s))SV.s=[0];SV.m=Math.max(0,Math.floor(Number(SV.m)||0));SV.sk=SV.sk|0;
 const save=()=>{try{localStorage.setItem('bpp',JSON.stringify(SV))}catch(e){}},own=i=>br?!!(ps[0]&&ps[0].inventory&&ps[0].inventory.includes(i)):SV.w.includes(i);
 function cycleWeapon(dir){
   const start=cw;let next=cw;
@@ -6308,7 +6308,7 @@ console.log('BANANO KATMAN 2 aktiv');
             <label>Admin-Befehl<input id="bppAdminCommand" maxlength="40" autocomplete="off" placeholder="RESET_WEAPONS / BAN_PLAYER / UNBAN_PLAYER"></label>
             <div class="bpp-adm-actions" style="margin-top:9px"><button id="bppAdminRunCommand" class="primary" type="button">▶ Befehl ausführen</button></div>
           </section>
-          <div class="adm-sub" style="margin-top:14px">Spieler-Bans benötigen noch eine eigene serverseitige SQL-Funktion.</div>
+          <div class="adm-sub" style="margin-top:14px">Alle Änderungen werden serverseitig geprüft und nach dem Speichern erneut aus der Datenbank gelesen.</div>
         </section>`;
       document.body.appendChild(backdrop);
 
@@ -6429,9 +6429,16 @@ console.log('BANANO KATMAN 2 aktiv');
       async function saveStats(){
         if (!authorized || !selected || busy) return;
         const target = String(getVal(selected,['user_id','player_id','target_id','id'],''));
-        const bananas = Number($('bppAdminBananas').value);
-        const xp = Number($('bppAdminXP').value);
-        const level = Number($('bppAdminLevel').value);
+        const bananasText = $('bppAdminBananas').value.trim();
+        const xpText = $('bppAdminXP').value.trim();
+        const levelText = $('bppAdminLevel').value.trim();
+        if (!bananasText || !xpText || !levelText) {
+          showStatus('Bitte alle drei Felder ausfüllen. Leere Felder werden nicht als 0 gespeichert.');
+          return;
+        }
+        const bananas = Number(bananasText);
+        const xp = Number(xpText);
+        const level = Number(levelText);
         if (!target || !Number.isSafeInteger(bananas) || bananas < 0 || bananas > 9000000000000 ||
             !Number.isSafeInteger(xp) || xp < 0 || xp > 9000000000000 ||
             !Number.isInteger(level) || level < 1 || level > 100) {
@@ -6455,20 +6462,32 @@ console.log('BANANO KATMAN 2 aktiv');
             p_level:level
           });
           if (error) throw error;
+          // Always read the exact row back from the database before reporting success.
+          const verify = await sb.rpc('bpp_admin_find_player',{p_search:target});
+          if (verify.error) throw verify.error;
+          const savedRow = asRows(verify.data).find(r=>String(getVal(r,['user_id','player_id','target_id','id'],''))===target);
+          if (!savedRow || Number(savedRow.bananas)!==bananas || Number(savedRow.xp)!==xp || Number(savedRow.level)!==level) {
+            throw new Error('Server-Prüfung fehlgeschlagen: Die gespeicherten Werte stimmen nicht mit deiner Eingabe überein.');
+          }
           if (BPP_USER?.id === target) {
-            SV.m = bananas;
+            SV.m = Math.max(0,bananas);
             BPP_XP = xp;
             BPP_Level = level;
             save();
             bppSaveLevel();
+            const mo=document.getElementById('mo'); if(mo)mo.textContent=SV.m.toLocaleString('de-DE');
+            const shopBalance=document.querySelector('.shopBalance'); if(shopBalance)shopBalance.textContent='🍌 '+SV.m.toLocaleString('de-DE');
+            const lobbyCoins=document.getElementById('lobbyCoins'); if(lobbyCoins)lobbyCoins.textContent=SV.m.toLocaleString('de-DE');
             updateLobbyXP();
             window.refreshBPPProfile?.();
           }
-          showStatus('Gespeichert! Server-Profil von ' + target + ' wurde aktualisiert. Der Spieler sieht den neuen Stand beim nächsten Online-Start.',true);
+          showStatus('Gespeichert und vom Server bestätigt: ' + bananas.toLocaleString('de-DE') + ' 🍌 · Spieler-ID ' + target,true);
           busy = false;
           $('bppAdminSave').disabled = false;
           await loadPlayers();
-          const found = asRows((await sb.rpc('bpp_admin_list_players',{p_search:target})).data).find(r=>String(getVal(r,['user_id','player_id','target_id','id'],''))===target);
+          const refreshed = await sb.rpc('bpp_admin_find_player',{p_search:target});
+          if (refreshed.error) throw refreshed.error;
+          const found = asRows(refreshed.data).find(r=>String(getVal(r,['user_id','player_id','target_id','id'],''))===target);
           if (found) selectPlayer(found);
         } catch(error) {
           console.error('BPP ADMIN SAVE ERROR:',error);
