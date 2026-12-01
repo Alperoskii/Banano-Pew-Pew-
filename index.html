@@ -4808,6 +4808,33 @@ async function initBPPAuth() {
   }
   console.log('BPP USER:', BPP_USER.id);
   await bppLoadServerProfile();
+  // Ban durumunu her kimlik doğrulamasında sunucudan kontrol et.
+  try{
+    const banCheck=await sb.rpc('bpp_get_my_ban_status');
+    if(banCheck.error) throw banCheck.error;
+    const banRow=Array.isArray(banCheck.data)?banCheck.data[0]:banCheck.data;
+    if(banRow?.is_banned){
+      window.BPP_IS_BANNED=true;
+      let screen=document.getElementById('bppBanScreen');
+      if(!screen){
+        screen=document.createElement('div');
+        screen.id='bppBanScreen';
+        screen.style.cssText='position:fixed;inset:0;z-index:10000000;display:grid;place-items:center;padding:24px;background:#090d16f5;color:white;text-align:center;font:16px system-ui';
+        screen.innerHTML='<section style="max-width:520px;padding:30px;border:2px solid #ef4444;border-radius:20px;background:#1b2332"><h1 style="color:#f87171">⛔ ACCOUNT BANNED</h1><p id="bppBanReason"></p><p>Dieses Konto kann derzeit nicht online spielen.</p></section>';
+        document.body.appendChild(screen);
+      }
+      screen.style.display='grid';
+      document.getElementById('bppBanReason').textContent=banRow.ban_reason||'Kein Grund angegeben.';
+      return false;
+    }
+    window.BPP_IS_BANNED=false;
+    const banScreen=document.getElementById('bppBanScreen');
+    if(banScreen)banScreen.style.display='none';
+  }catch(banError){
+    console.error('BPP BAN STATUS CHECK FAILED:',banError);
+    showToast?.('Ban-Status konnte nicht geprüft werden. Online-Login abgebrochen.','warn');
+    return false;
+  }
   // Read username through a dedicated authenticated RPC (profile RPC may omit the new column).
   try{
     const nameResult=await sb.rpc('bpp_get_my_username');
@@ -6278,7 +6305,7 @@ console.log('BANANO KATMAN 2 aktiv');
           <section id="bppAdminSpecial" style="display:none;margin-top:16px;padding:14px;border:1px solid #8b5cf6;border-radius:13px;background:#17142a">
             <h3 style="margin:0 0 5px;color:#d8b4fe">🛠️ SPEZIELLE ADMIN-BEFEHLE</h3>
             <div class="adm-sub">Nur sichere, festgelegte Admin-Befehle. Hier wird kein beliebiger JavaScript-Code ausgeführt.</div>
-            <label>Admin-Befehl<input id="bppAdminCommand" maxlength="40" autocomplete="off" placeholder="RESET_WEAPONS"></label>
+            <label>Admin-Befehl<input id="bppAdminCommand" maxlength="40" autocomplete="off" placeholder="RESET_WEAPONS / BAN_PLAYER / UNBAN_PLAYER"></label>
             <div class="bpp-adm-actions" style="margin-top:9px"><button id="bppAdminRunCommand" class="primary" type="button">▶ Befehl ausführen</button></div>
           </section>
           <div class="adm-sub" style="margin-top:14px">Spieler-Bans benötigen noch eine eigene serverseitige SQL-Funktion.</div>
@@ -6454,19 +6481,37 @@ console.log('BANANO KATMAN 2 aktiv');
       async function runAdminCommand(){
         if(!authorized||!selected||busy)return;
         const command=String($('bppAdminCommand').value||'').trim().toUpperCase();
-        if(command!=='RESET_WEAPONS'){
-          showStatus('Unbekannter Befehl. Erlaubt ist derzeit: RESET_WEAPONS');return;
-        }
         const target=String(getVal(selected,['user_id','player_id','target_id','id'],''));
         if(!target)return;
-        if(!confirm('Alle gekauften Waffen von '+String(getVal(selected,['username'],'diesem Spieler'))+' zurücksetzen?'))return;
+        if(!['RESET_WEAPONS','BAN_PLAYER','UNBAN_PLAYER'].includes(command)){
+          showStatus('Unbekannter Befehl. Erlaubt: RESET_WEAPONS, BAN_PLAYER, UNBAN_PLAYER');return;
+        }
+        const playerName=String(getVal(selected,['username'],'diesem Spieler'));
+        let reason=null;
+        if(command==='BAN_PLAYER'){
+          reason=prompt('Ban-Grund für '+playerName+' (optional, max. 300 Zeichen):','');
+          if(reason===null)return;
+          reason=reason.slice(0,300);
+        }
+        const confirmText=command==='RESET_WEAPONS'
+          ?'Alle gekauften Waffen von '+playerName+' zurücksetzen?'
+          :command==='BAN_PLAYER'
+            ?playerName+' wirklich für den Online-Modus sperren?'
+            :playerName+' Ban wirklich aufheben?';
+        if(!confirm(confirmText))return;
         busy=true;$('bppAdminRunCommand').disabled=true;
-        showStatus('Waffen-Inventar wird serverseitig zurückgesetzt …');
+        showStatus('Admin-Befehl wird sicher auf dem Server ausgeführt …');
         try{
-          const {data,error}=await sb.rpc('bpp_admin_reset_weapons',{p_target:target});
-          if(error)throw error;
-          if(BPP_USER?.id===target){SV.w=[0];save();renderShop();}
-          showStatus('Erledigt! Waffen wurden zurückgesetzt. Der Spieler erhält die Änderung beim nächsten Online-Start.',true);
+          if(command==='RESET_WEAPONS'){
+            const {error}=await sb.rpc('bpp_admin_reset_weapons',{p_target:target});
+            if(error)throw error;
+            if(BPP_USER?.id===target){SV.w=[0];save();renderShop();}
+            showStatus('Erledigt! Waffen wurden serverseitig zurückgesetzt.',true);
+          }else{
+            const {error}=await sb.rpc('bpp_admin_set_ban',{p_target:target,p_banned:command==='BAN_PLAYER',p_reason:reason});
+            if(error)throw error;
+            showStatus(command==='BAN_PLAYER'?'Spieler wurde gesperrt. Die Sperre greift bei der nächsten Online-Anmeldung.':'Ban wurde aufgehoben.',true);
+          }
           $('bppAdminCommand').value='';
         }catch(e){
           console.error('ADMIN COMMAND ERROR:',e);
