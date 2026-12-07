@@ -3926,7 +3926,7 @@ function sync(dt,time){
     m.visible=state==='lobby'
   ? (!p.bus&&!(p===ps[0]&&MG_RACE_ACTIVE))
   : p.bot&&!p.bus&&!(p.inv>0&&Math.floor(p.inv*10)%2);
-    m.position.set(p.x,fl?p.h-fl*fl*500:p.h+bob,p.y);m.rotation.y=-p.aim;m.rotation.z=fl?fl*4:0;
+    m.position.set(p.x,fl?p.h-fl*fl*500:p.h+bob,p.y);if(!Number.isFinite(p.visualAim))p.visualAim=p.aim||0;{let ya=(p.aim||0)-p.visualAim;ya=Math.atan2(Math.sin(ya),Math.cos(ya));p.visualAim+=ya*Math.min(1,dt*11)}m.rotation.y=-p.visualAim;m.rotation.z=fl?fl*4:0;
     p.sh.material=tsz?(p.team===(me?me.team:0)?mG:mR):shm;p.sh.scale.setScalar(tsz?1.7:1);
     if(p.sk!==undefined){const k=SK[p.sk|0]||SK[0];if(typeof k.c==='string')p.body.color.setHSL((time*(k.c==='rb2'?1.5:.3))%1,.8,.55);else p.body.color.setHex(k.c);p.skE=k.e||0}
     p.body.emissive.setHex(p.flash>0?0xffffff:p.skE||0);
@@ -5885,7 +5885,7 @@ const potH=document.createElement('div');potH.id='potH';document.body.appendChil
 
 /* ---- Playground-Modus: Parkour-Spirale, Jump-Pads, Kristalle, Trainingsbots ---- */
 let PG=null;const pgh=document.createElement('div');pgh.id='cityh';document.body.appendChild(pgh);
-async function playground(){brSel=false;map=0;tsz=0;await start(false);ps.slice(4).forEach(p=>{sc.remove(p.m,p.sh);p.el&&p.el.remove()});ps.length=Math.min(ps.length,4);t=1e9;
+async function playground(){brSel=false;map=0;tsz=0;await start(false);buildLobbyMap();ps.slice(4).forEach(p=>{sc.remove(p.m,p.sh);p.el&&p.el.remove()});ps.length=Math.min(ps.length,4);t=1e9;
 const G=new THREE.Group(),gy=(x,z)=>{const g=Gf(x,z);return g===-Infinity?0:g},em=c=>new THREE.MeshPhongMaterial({color:c,emissive:c,emissiveIntensity:.45,shininess:80}),cx=0,cz=1500,S={G,pads:[],cry:[],got:0,won:0};world.add(G);
 for(let i=0;i<26;i++){const a=i*.5,x=cx+Math.cos(a)*540,z=cz+Math.sin(a)*540,g=gy(x,z),top=380+i*40,h=top-g+10,m=new THREE.Mesh(new THREE.CylinderGeometry(78,86,h,14),em(new THREE.Color().setHSL(i/26,.8,.55).getHex()));m.position.set(x,g+h/2-10,z);m.castShadow=m.receiveShadow=true;G.add(m);OB.push({x,y:z,r:80,h,top});if(i===25)S.tp=[x,top,z]}
 S.trophy=new THREE.Mesh(new THREE.OctahedronGeometry(45),em(0xffd23f));S.trophy.position.set(S.tp[0],S.tp[1]+90,S.tp[2]);G.add(S.trophy);
@@ -7244,5 +7244,59 @@ function pill(){const a=Object.keys(BDEF).filter(k=>bleft(k)>0).map(k=>BDEF[k].i
 setInterval(pill,1000);pill();
 }catch(err){console.warn('BPP Menü/Shop:',err)}})();
 </script>
+
+<script>
+/* BPP 2.0 SAFE WORLD PATCH
+   - Shared world-edge guard and last-safe-ground recovery for every map.
+   - Smooth visual body rotation follows the existing look direction.
+   - Playground is built on the Banano Lobby environment.
+*/
+(function(){
+  try {
+    if (typeof step === 'function' && !window.__BPP_SAFE_STEP_PATCH__) {
+      window.__BPP_SAFE_STEP_PATCH__ = true;
+      const originalStep = step;
+      step = function(p, dt) {
+        const result = originalStep.call(this, p, dt);
+        if (!p) return result;
+        const groundAt = (x, z) => {
+          try { return Gf(x, z); } catch (_) { return -Infinity; }
+        };
+        const validGround = (v) => Number.isFinite(v) && v > -1e8;
+        const gNow = groundAt(p.x, p.y);
+        if (!p.__bppSafe && validGround(gNow)) p.__bppSafe = {x:p.x, z:p.y, h:gNow};
+        if (!p.fall && !p.wait && !p.bus && validGround(gNow) && p.h <= gNow + 24 && (p.vh || 0) <= 0) {
+          p.__bppSafe = {x:p.x, z:p.y, h:gNow};
+        }
+        // Keep players inside the playable rectangle. BR keeps its own shrinking-zone rules.
+        if (!br && MP && Number.isFinite(MP.bx) && Number.isFinite(MP.bz)) {
+          const limX = Math.max(100, MP.bx - 42), limZ = Math.max(100, MP.bz - 42);
+          if (p.x > limX) { p.x = limX; if (p.vx > 0) p.vx = 0; }
+          if (p.x < -limX) { p.x = -limX; if (p.vx < 0) p.vx = 0; }
+          if (p.y > limZ) { p.y = limZ; if (p.vy > 0) p.vy = 0; }
+          if (p.y < -limZ) { p.y = -limZ; if (p.vy < 0) p.vy = 0; }
+        }
+        const fellOut = (p.fall && (p.h < -80 || !validGround(groundAt(p.x,p.y)))) || (p.h < -95) || (!validGround(groundAt(p.x,p.y)) && p.h < 10);
+        if (fellOut && !br && !p.bus) {
+          const safe = p.__bppSafe;
+          if (safe && validGround(groundAt(safe.x,safe.z))) {
+            p.x = safe.x; p.y = safe.z; p.h = groundAt(safe.x,safe.z) + 5;
+          } else {
+            const sx = p === ps[0] ? 0 : (p.x < 0 ? -160 : 160);
+            const sz = 0, sg = groundAt(sx,sz);
+            if (validGround(sg)) { p.x=sx; p.y=sz; p.h=sg+5; }
+          }
+          p.vx = p.vy = p.vh = 0;
+          p.fall = 0; p.wait = 0; p.gnd = 1; p.inv = Math.max(p.inv||0,1.25);
+          p.__bppSafe = {x:p.x,z:p.y,h:p.h};
+          if (p === ps[0] && typeof showToast === 'function') showToast('Sicherer Bereich wiederhergestellt!','good');
+        }
+        return result;
+      };
+    }
+  } catch (e) { console.warn('BPP SAFE WORLD PATCH:', e); }
+})();
+</script>
+
 </body>
 </html>
